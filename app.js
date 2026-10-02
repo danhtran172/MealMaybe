@@ -244,12 +244,13 @@
       drawMode: s?.drawMode === 'manual' ? 'manual' : 'auto',
       lastMode: ['out', 'cook', 'quick'].includes(s?.lastMode) ? s.lastMode : 'out', // Ăn ngoài / Nấu ăn / Bốc nhanh lần cuối dùng
       spinFilter: FILTERS.some(f => f.id === s?.spinFilter) ? s.spinFilter : 'main', // loại món bốc lần cuối, mặc định Món chính
-      sound: s?.sound !== false,
+      sound: s?.sound !== false, // tiếng bài (xào, rút, lật, chốt)
       vegOnly: s?.vegOnly === true, // chỉ xào món chay; nhớ qua các lần mở app
       menuGroup: MENU_GROUPS.some(([id]) => id === s?.menuGroup) ? s.menuGroup : 'none', // nhóm danh sách Thực đơn
       demoSeen: Number.isInteger(s?.demoSeen) ? Math.min(Math.max(s.demoSeen, 0), DEMO_TIMES) : 0, // số lần đã hiện popup "thực đơn demo"
       quips: s?.quips !== false,
-      voice: s?.voice !== false, // Dex đọc to lời bình (theo nút loa)
+      // Dex đọc to lời bình; bản cũ chưa có mục này thì theo nút loa cũ (đã tắt loa thì vẫn im)
+      voice: typeof s?.voice === 'boolean' ? s.voice : s?.sound !== false,
       // Màu tự chọn gần đây, dùng chung cho màu bộ bài và màu vân
       recentColors: (Array.isArray(s?.recentColors) ? s.recentColors : []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, RECENT_COLORS),
       persona: PERSONAS.some(([id]) => id === s?.persona) ? s.persona : 'sassy',
@@ -414,10 +415,7 @@
     for (const r of $('#modeSeg').querySelectorAll('input')) r.checked = r.value === state.settings.drawMode;
     $('#backBtn').hidden = ui.phase === 'idle';
     $('#peekBtn').hidden = ui.phase !== 'idle';
-    const soundBtn = $('#soundBtn');
-    soundBtn.innerHTML = state.settings.sound ? ICONS.soundOn : ICONS.soundOff;
-    soundBtn.setAttribute('aria-pressed', String(state.settings.sound));
-    soundBtn.title = state.settings.sound ? 'Tắt âm thanh' : 'Bật âm thanh';
+    renderSound();
 
     const inCat = deckFoods();
     const pool = spinPool();
@@ -766,7 +764,7 @@
     }
 
     const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-    const on = () => !!(synth && Utter) && state.settings.voice && state.settings.sound && state.settings.quips;
+    const on = () => !!(synth && Utter) && state.settings.voice && state.settings.quips;
 
     function speak(text, persona = state.settings.persona) {
       if (!on() || !voices.length) return;
@@ -804,10 +802,34 @@
         synth.speak(u);
       },
       supported: () => !!(synth && Utter),
+      active: () => on() && voices.length > 0, // đang bật và máy có giọng tiếng Việt: Dex sẽ đọc thành tiếng
       voiceFor: pick,
       count: () => voices.length,
     };
   })();
+
+  // Nút loa trên bộ bài và các công tắc trong bảng âm thanh
+  function renderSound() {
+    const s = state.settings;
+    const audible = s.sound || tts.active();
+    const btn = $('#soundBtn');
+    btn.innerHTML = audible ? ICONS.soundOn : ICONS.soundOff;
+    btn.classList.toggle('muted', !audible);
+    const parts = [s.sound && 'tiếng bài', tts.active() && 'giọng Dex'].filter(Boolean);
+    btn.setAttribute('aria-label', `Âm thanh: ${parts.length ? `đang bật ${parts.join(', ')}` : 'đang tắt'}`);
+    btn.title = 'Âm thanh';
+    $('#sfxToggle').checked = s.sound;
+    $('#dexVoiceToggle').checked = s.voice;
+    $('#dexVoiceToggle').disabled = !s.quips || !tts.supported();
+    $('#dexVoiceToggle').closest('.sound-opt').classList.toggle('off', !s.quips);
+    $('#dexTalkToggle').checked = s.quips;
+  }
+
+  // Mở Custom bộ bài ở khung Bộ bài biết nói
+  function openTalkPanel() {
+    setView('deck');
+    $('#talkPanel').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
 
   // Dòng ghi chú dưới công tắc Đọc to: giọng đang dùng cho tính cách hiện tại
   function renderVoiceNote() {
@@ -819,8 +841,12 @@
       ? 'Trình duyệt này không đọc được.'
       : !v
         ? 'Máy chưa có giọng tiếng Việt (cài thêm trong cài đặt ngôn ngữ của máy).'
-        : `Giọng ${v.name.replace(/^Microsoft\s+|\s*-\s*Vietnamese.*$|\s*\(Vietnam\)$/gi, '')} · ${p.desc}`
-          + (state.settings.sound ? '' : ' · đang tắt loa ở bộ bài');
+        : `Giọng ${v.name.replace(/^Microsoft\s+|\s*-\s*Vietnamese.*$|\s*\(Vietnam\)$/gi, '')} · ${p.desc}`;
+    // Dòng phụ dưới "Giọng Dex" trong bảng âm thanh
+    $('#sfxVoiceNote').textContent = !state.settings.quips
+      ? 'Cần bật Lời bình'
+      : !tts.supported() || !v ? 'Máy chưa có giọng tiếng Việt' : 'Đọc to lời bình';
+    renderSound(); // danh sách giọng có thể tải xong sau cùng: cập nhật lại icon loa
   }
 
   // ---------- Lời bình của bộ bài ----------
@@ -2709,15 +2735,63 @@
     document.addEventListener(type, () => { sfx.wake(); tts.unlock(); }, { capture: true, passive: true });
   }
 
-  // Quay lại & âm thanh
+  // Quay lại
   $('#backBtn').innerHTML = ICONS.back; // chỉ icon, chữ ở aria-label / title
   $('#backBtn').addEventListener('click', backToDeck);
-  $('#soundBtn').addEventListener('click', () => {
-    state.settings.sound = !state.settings.sound;
+
+  // Âm thanh: nút loa mở bảng bật/tắt riêng tiếng bài, giọng Dex, lời bình
+  const soundPicker = $('#soundPicker');
+  const soundPanel = $('#soundPanel');
+  const outsideSound = e => { if (!soundPicker.contains(e.target)) closeSound(); };
+  function openSound() {
+    soundPanel.hidden = false;
+    $('#soundBtn').setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outsideSound, true);
+  }
+  function closeSound(refocus = false) {
+    if (soundPanel.hidden) return;
+    soundPanel.hidden = true;
+    $('#soundBtn').setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outsideSound, true);
+    if (refocus) $('#soundBtn').focus();
+  }
+  $('#soundBtn').addEventListener('click', () => (soundPanel.hidden ? openSound() : closeSound()));
+  soundPicker.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || soundPanel.hidden) return;
+    e.preventDefault();
+    closeSound(true);
+  });
+  soundPicker.addEventListener('focusout', e => {
+    if (e.relatedTarget && !soundPicker.contains(e.relatedTarget)) closeSound();
+  });
+  // Đổi một công tắc: lưu, vẽ lại cả nút loa lẫn khung Bộ bài biết nói
+  function soundChanged() {
     save();
-    if (state.settings.sound) { sfx.unlock(); sfx.tick(); } else { sfx.mute(); tts.stop(); quip('muted', {}, 0.8); }
-    renderSpin();
-    renderVoiceNote();
+    renderSound();
+    renderDeck();
+    // Tắt tới mức không còn tiếng nào thì Dex than một câu (chỉ hiện chữ)
+    if (!state.settings.sound && !tts.active()) quip('muted', {}, 0.8);
+  }
+  $('#sfxToggle').addEventListener('change', e => {
+    state.settings.sound = e.target.checked;
+    if (state.settings.sound) { sfx.unlock(); sfx.tick(); } else sfx.mute();
+    soundChanged();
+  });
+  $('#dexVoiceToggle').addEventListener('change', e => {
+    state.settings.voice = e.target.checked;
+    if (!state.settings.voice) tts.stop();
+    soundChanged();
+    if (state.settings.voice) { tts.unlock(); quip('unmuted'); }
+  });
+  $('#dexTalkToggle').addEventListener('change', e => {
+    state.settings.quips = e.target.checked;
+    if (!state.settings.quips) hideQuip();
+    soundChanged();
+    if (state.settings.quips) { tts.unlock(); quip('unmuted'); }
+  });
+  soundPanel.querySelector('[data-act="open-talk"]').addEventListener('click', () => {
+    closeSound();
+    openTalkPanel();
   });
 
   // Xem bộ bài & cách rút
@@ -2860,8 +2934,7 @@
       setMode('quick');
     } else if (act === 'open-talk') {
       closeNews();
-      setView('deck');
-      $('#talkPanel').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      openTalkPanel();
     } else if (act === 'hear' && persona) {
       const line = personaLine(persona);
       btn.textContent = `“${line}”`;

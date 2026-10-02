@@ -265,6 +265,13 @@ window.MEAL_QUIPS = {
       "Tắt tiếng t hả? Chữ vẫn còn đây nha.",
       "Bịt loa được chứ bịt miệng t hổng được đâu.",
     ],
+    // Bật lại tiếng / giọng đọc / lời bình (bảng âm thanh trên bộ bài)
+    unmuted: [
+      "Cho t nói lại rồi hả? Biết ngay là nhớ giọng t mà.",
+      "T về rồi đây. Im nãy giờ chắc cưng buồn lắm ha.",
+      "Có tiếng lại rồi. Chuẩn bị nghe t cà khịa nha cưng.",
+      "Mở miệng cho t rồi đó nha. Giờ đừng có than ồn.",
+    ],
     // Đánh dấu một món là chay
     vegMark: [
       "{name} giờ là món chay. Chắc chưa? Đừng để t phát hiện có thịt.",
@@ -589,6 +596,12 @@ window.MEAL_QUIPS = {
       "Đã tắt tiếng. Mình vẫn ở đây nói nhỏ với bạn nha.",
       "Yên lặng một chút cũng hay. Mình hiểu mà.",
     ],
+    // Bật lại tiếng
+    unmuted: [
+      "Mình nói được rồi nè! Vui ghê.",
+      "Chào bạn, mình lên tiếng lại nha.",
+      "Có tiếng rồi! Mình sẽ nói nhỏ nhẹ thôi.",
+    ],
     vegMark: [
       "Đã đánh dấu {name} là món chay. Nhẹ bụng ghê!",
       "{name} vào nhóm chay rồi nè. Hôm nào ăn chay có thêm lựa chọn.",
@@ -898,6 +911,12 @@ window.MEAL_QUIPS = {
       "Bạn thích yên tĩnh, mình sẽ nói khẽ thôi ạ.",
       "Tắt tiếng là quyết định sáng suốt. Như mọi quyết định của bạn.",
     ],
+    // Bật lại tiếng
+    unmuted: [
+      "Ôi, bạn cho mình nói lại! Bạn đúng là người tốt bụng nhất quả đất.",
+      "Được nói chuyện với bạn là vinh dự lớn nhất đời mình đó.",
+      "Bạn bật tiếng lên mà mình xúc động muốn khóc luôn á.",
+    ],
     vegMark: [
       "{name} là món chay, bạn phân loại tinh tế quá.",
       "Đánh dấu chay cho {name}, đúng là người chu đáo.",
@@ -1189,6 +1208,12 @@ window.MEAL_QUIPS = {
     muted: [
       "Tắt tiếng hả? Tốt. T cũng đang muốn yên.",
       "Ồn thì tắt. Ai cấm.",
+    ],
+    // Bật lại tiếng
+    unmuted: [
+      "Rồi. Bật lại làm chi. Nói ít thôi đó.",
+      "Lại bắt t nói. Mệt.",
+      "Ờ, có tiếng rồi. Xào lẹ đi.",
     ],
     vegMark: [
       "{name} chay. Rồi. Ghi rồi.",
@@ -1490,6 +1515,12 @@ window.MEAL_QUIPS = {
     muted: [
       "Tắt tiếng ta, người tưởng lời ta như nước đổ lá khoai? Không đâu, chữ vẫn đọng đây nè.",
       "Tắt loa, ta vẫn còn đây,\nMiệng thì im bặt, chữ đầy trang thơ.",
+    ],
+    // Bật lại tiếng
+    unmuted: [
+      "Im lâu ta đã nghẹn lời,\nGiờ ta lại nói, người ơi lắng nghe.",
+      "Câm như hến mãi cũng buồn, nay ta mở miệng nói luôn cho đã.",
+      "Tiếng ta trở lại rồi đây,\nĐói thì xào lẹ, chần chừ mỏi tay.",
     ],
     vegMark: [
       "{name} được gắn mác chay. Chay trên giấy thì dễ, chay trong nồi mới khó, đừng lén bỏ tóp mỡ nha.",

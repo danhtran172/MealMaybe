@@ -984,7 +984,34 @@ h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
 .back-btn { flex: none; width: 36px; padding: 0; animation: pop-in .22s cubic-bezier(.2, .9, .3, 1.2); } /* tròn, chỉ icon như nút âm thanh */
 .back-btn svg { width: 20px; height: 20px; }
 .sound-btn { width: 36px; }
-.sound-btn[aria-pressed="false"] { color: var(--ink-3); }
+.sound-btn.muted { color: var(--ink-3); }
+.sound-btn[aria-expanded="true"] { border-color: var(--ink-3); color: var(--ink); }
+/* Bảng âm thanh: mỗi dòng một công tắc (tiếng bài, giọng Dex, lời bình) */
+.sound-picker .sound-panel { width: min(270px, calc(100vw - 2 * var(--gutter))); padding: 6px; }
+.sound-opt { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border-radius: 10px; cursor: pointer; transition: opacity .2s; }
+.sound-opt:hover { background: var(--surface-2); }
+.sound-opt.off { opacity: .45; cursor: default; }
+.sound-opt-icon { width: 22px; font-size: 18px; text-align: center; }
+.sound-opt-text { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.sound-opt-text b { color: var(--ink); font-size: 14px; }
+.sound-opt-text small { color: var(--ink-3); font-size: 12px; font-weight: 600; }
+.sound-more {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+  background: none;
+  color: var(--tomato);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.sound-more:hover { background: var(--surface-2); }
 /* Xem bộ bài: nút icon ở góc phải, bên trái nút âm thanh */
 .peek-btn { width: 36px; }
 @keyframes pop-in { from { opacity: 0; transform: translateX(-6px); } }

@@ -75,7 +75,28 @@
             </div>
             <div class="stage-bar-end">
               <button type="button" class="stage-btn peek-btn" id="peekBtn" aria-label="Xem bộ bài" title="Xem bộ bài"></button>
-              <button type="button" class="stage-btn sound-btn" id="soundBtn" aria-label="Âm thanh xào bài"></button>
+              <!-- Âm thanh: bấm mở bảng bật/tắt riêng tiếng bài, giọng Dex, lời bình -->
+              <div class="dropdown sound-picker" id="soundPicker">
+                <button type="button" class="stage-btn sound-btn" id="soundBtn" aria-haspopup="true" aria-expanded="false" aria-controls="soundPanel"></button>
+                <div class="dropdown-list sound-panel" id="soundPanel" role="group" aria-label="Âm thanh" hidden>
+                  <label class="sound-opt">
+                    <span class="sound-opt-icon" aria-hidden="true">🃏</span>
+                    <span class="sound-opt-text"><b>Tiếng bài</b><small>Xào, rút, lật, chốt</small></span>
+                    <input type="checkbox" class="switch sm" id="sfxToggle" role="switch">
+                  </label>
+                  <label class="sound-opt">
+                    <span class="sound-opt-icon" aria-hidden="true">🗣️</span>
+                    <span class="sound-opt-text"><b>Giọng Dex</b><small id="sfxVoiceNote">Đọc to lời bình</small></span>
+                    <input type="checkbox" class="switch sm" id="dexVoiceToggle" role="switch">
+                  </label>
+                  <label class="sound-opt">
+                    <span class="sound-opt-icon" aria-hidden="true">💬</span>
+                    <span class="sound-opt-text"><b>Lời bình</b><small>Bong bóng thoại của Dex</small></span>
+                    <input type="checkbox" class="switch sm" id="dexTalkToggle" role="switch">
+                  </label>
+                  <button type="button" class="sound-more" data-act="open-talk">Chọn tính cách, nghe thử giọng</button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="stage" id="stage" aria-hidden="true"></div>
