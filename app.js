@@ -680,23 +680,23 @@
   // `pause` = số ms nghỉ sau mỗi câu (thơ thì sau mỗi dòng).
   const VOICES = {
     sassy: {
-      sex: 'f', rate: 1.6, pitch: 1.15, swing: 0.08, pause: 110, desc: 'nữ, nhanh, chanh chua',
+      sex: 'f', rate: 1.6, pitch: 1.15, swing: 0.08, pause: 55, desc: 'nữ, nhanh, chanh chua',
       mood: { excl: [0.2, 0.1, 0], shout: [0.35, 0.15, 0], ask: [0.15, 0.05, 0], trail: [-0.1, -0.2, -0.15], end: [0, 0, 0] },
     },
     friendly: {
-      sex: 'f', rate: 1.4, pitch: 1.1, swing: 0.05, pause: 150, desc: 'nữ, vui vẻ, dịu',
+      sex: 'f', rate: 1.4, pitch: 1.1, swing: 0.05, pause: 75, desc: 'nữ, vui vẻ, dịu',
       mood: { excl: [0.15, 0.05, 0], shout: [0.2, 0.08, 0], ask: [0.12, 0, 0], trail: [-0.05, -0.15, -0.1], end: [0.05, -0.05, 0] },
     },
     flatter: {
-      sex: 'f', rate: 1.5, pitch: 1.3, swing: 0.1, pause: 130, desc: 'nữ, cao, ngọt xớt',
+      sex: 'f', rate: 1.5, pitch: 1.3, swing: 0.1, pause: 65, desc: 'nữ, cao, ngọt xớt',
       mood: { excl: [0.3, 0.1, 0], shout: [0.4, 0.15, 0], ask: [0.2, 0, 0], trail: [0.05, -0.25, -0.2], end: [0.1, -0.1, 0] },
     },
     grumpy: {
-      sex: 'm', rate: 1.8, pitch: 0.8, swing: 0.04, pause: 70, desc: 'nam, nói như bắn, cộc',
+      sex: 'm', rate: 1.8, pitch: 0.8, swing: 0.04, pause: 35, desc: 'nam, nói như bắn, cộc',
       mood: { excl: [0.08, 0.2, 0], shout: [0.15, 0.25, 0], ask: [0.05, 0.1, 0], trail: [-0.1, -0.1, -0.2], end: [-0.08, 0.1, 0] },
     },
     poet: {
-      sex: 'm', rate: 1.2, pitch: 0.9, swing: 0.06, verse: 0.1, pause: 210, desc: 'nam, thong thả, ngâm nga',
+      sex: 'm', rate: 1.2, pitch: 0.9, swing: 0.06, verse: 0.1, pause: 105, desc: 'nam, thong thả, ngâm nga',
       mood: { excl: [0.15, 0.05, 0], shout: [0.2, 0.1, 0], ask: [0.1, -0.05, 0], trail: [-0.08, -0.25, -0.15], end: [-0.06, -0.15, 0] },
     },
   };
