@@ -675,12 +675,31 @@
   // ---------- Giọng đọc của Dex: Web Speech API, dùng giọng tiếng Việt có sẵn trên máy ----------
   // Mỗi tính cách một chất giọng: nữ / nam, tốc độ, cao độ. Máy có giọng AI (Edge: HoaiMy, NamMinh
   // "Natural"; iPhone: Linh bản Nâng cao) thì ưu tiên; chỉ có một giọng thì đổi cao độ cho khác nhau.
+  // Cảm xúc: Web Speech không có tham số cảm xúc, nên mỗi câu được đọc riêng với cao độ / tốc độ / âm lượng
+  // theo dấu câu. `mood` = [cao độ, tốc độ, âm lượng] cộng thêm cho từng kiểu câu:
+  // excl = câu cảm "!", shout = câu VIẾT HOA, ask = câu hỏi, trail = câu bỏ lửng "…", end = câu thường đứng cuối.
+  // `swing` = độ lên xuống ngẫu nhiên giữa các câu cho khỏi đều đều; `verse` = thơ: dòng lẻ lên, dòng chẵn xuống.
   const VOICES = {
-    sassy: { sex: 'f', rate: 1.35, pitch: 1.15, desc: 'nữ, nhanh, chanh chua' },
-    friendly: { sex: 'f', rate: 1.15, pitch: 1.05, desc: 'nữ, vừa phải, dịu' },
-    flatter: { sex: 'f', rate: 1.25, pitch: 1.3, desc: 'nữ, cao, ngọt xớt' },
-    grumpy: { sex: 'm', rate: 1.55, pitch: 0.8, desc: 'nam, rất nhanh, cộc' },
-    poet: { sex: 'm', rate: 0.95, pitch: 0.9, desc: 'nam, chậm, ngâm nga' },
+    sassy: {
+      sex: 'f', rate: 1.6, pitch: 1.15, swing: 0.08, desc: 'nữ, nhanh, chanh chua',
+      mood: { excl: [0.2, 0.1, 0], shout: [0.35, 0.15, 0], ask: [0.15, 0.05, 0], trail: [-0.1, -0.2, -0.15], end: [0, 0, 0] },
+    },
+    friendly: {
+      sex: 'f', rate: 1.4, pitch: 1.1, swing: 0.05, desc: 'nữ, vui vẻ, dịu',
+      mood: { excl: [0.15, 0.05, 0], shout: [0.2, 0.08, 0], ask: [0.12, 0, 0], trail: [-0.05, -0.15, -0.1], end: [0.05, -0.05, 0] },
+    },
+    flatter: {
+      sex: 'f', rate: 1.5, pitch: 1.3, swing: 0.1, desc: 'nữ, cao, ngọt xớt',
+      mood: { excl: [0.3, 0.1, 0], shout: [0.4, 0.15, 0], ask: [0.2, 0, 0], trail: [0.05, -0.25, -0.2], end: [0.1, -0.1, 0] },
+    },
+    grumpy: {
+      sex: 'm', rate: 1.8, pitch: 0.8, swing: 0.04, desc: 'nam, nói như bắn, cộc',
+      mood: { excl: [0.08, 0.2, 0], shout: [0.15, 0.25, 0], ask: [0.05, 0.1, 0], trail: [-0.1, -0.1, -0.2], end: [-0.08, 0.1, 0] },
+    },
+    poet: {
+      sex: 'm', rate: 1.2, pitch: 0.9, swing: 0.06, verse: 0.1, desc: 'nam, thong thả, ngâm nga',
+      mood: { excl: [0.15, 0.05, 0], shout: [0.2, 0.1, 0], ask: [0.1, -0.05, 0], trail: [-0.08, -0.25, -0.15], end: [-0.06, -0.15, 0] },
+    },
   };
   // Giới tính đoán theo tên giọng (Edge / Windows / iPhone / Chrome đặt tên khác nhau)
   const VOICE_FEMALE = /hoai ?my|linh|female|google/i;
@@ -713,31 +732,64 @@
       return best;
     }
 
-    // Viết lại cho máy đọc đúng: "t" là "tui", "app" là "áp", thơ xuống dòng thì ngắt hơi
+    // Viết lại cho máy đọc đúng: "t" là "tui", "app" là "áp"
     function clean(text) {
       return text
         .replace(/(?<![\p{L}\p{N}])([tT])(?![\p{L}\p{N}])/gu, (_, t) => (t === 'T' ? 'Tui' : 'tui'))
         .replace(/(?<![\p{L}])app(?![\p{L}])/giu, 'áp')
-        .replace(/([.,!?…:;])?\s*\n+\s*/g, (_, mark) => (mark ? `${mark} ` : ', '))
         .replace(/[“”"]/g, '');
     }
 
+    const isShout = s => {
+      const letters = s.replace(/[^\p{L}]/gu, '');
+      return letters.length >= 3 && letters === letters.toLocaleUpperCase('vi') && letters !== letters.toLocaleLowerCase('vi');
+    };
+    // Chia câu (thơ thì mỗi dòng một câu) và gắn kiểu cảm xúc cho từng câu
+    function phrases(text) {
+      const verse = text.includes('\n');
+      // Tách cả ở ":" / ";" vì phần sau thường là câu chốt ("t hét nè: CHỐT ĐI!")
+      const parts = verse ? text.split(/\n+/) : text.match(/[^.!?…:;]+(?:[.!?…:;]+|$)/g) ?? [text];
+      const list = parts.map(s => s.trim()).filter(s => /[\p{L}\p{N}]/u.test(s)).map(s => {
+        const end = s.match(/[.!?…:;,]*$/)[0];
+        const kind = isShout(s) ? 'shout' : end.includes('!') ? 'excl' : end.includes('?') ? 'ask' : /…|\.\./.test(end) ? 'trail' : '';
+        // Câu viết hoa: đọc chữ thường cho máy khỏi đánh vần, cảm xúc nằm ở cao độ
+        return { text: kind === 'shout' ? s.toLocaleLowerCase('vi') : s, kind };
+      });
+      // Gộp các câu thường liền nhau để bớt chỗ ngắt (giọng online mỗi câu phải tải riêng)
+      const merged = [];
+      for (const ph of list) {
+        const last = merged.at(-1);
+        if (!verse && last && !last.kind && !ph.kind) last.text += ` ${ph.text}`;
+        else merged.push(ph);
+      }
+      return { list: merged, verse };
+    }
+
+    const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
     const on = () => !!(synth && Utter) && state.settings.voice && state.settings.sound && state.settings.quips;
 
     function speak(text, persona = state.settings.persona) {
       if (!on() || !voices.length) return;
       const voice = pick(persona);
       const p = VOICES[persona] ?? VOICES.sassy;
-      const u = new Utter(clean(text));
-      u.voice = voice;
-      u.lang = voice.lang;
-      u.rate = p.rate;
       // Không có giọng đúng giới tính thì hạ / nâng cao độ cho đỡ giống nhau
       const sex = sexOf(voice);
-      u.pitch = Math.min(2, Math.max(0, p.pitch + (sex && sex !== p.sex ? (p.sex === 'm' ? -0.3 : 0.25) : 0)));
+      const basePitch = p.pitch + (sex && sex !== p.sex ? (p.sex === 'm' ? -0.3 : 0.25) : 0);
+      const { list, verse } = phrases(clean(text));
       synth.cancel(); // câu mới cắt câu cũ (Chrome đôi khi kẹt hàng đợi nếu không huỷ)
       synth.resume?.();
-      synth.speak(u);
+      list.forEach((ph, i) => {
+        const [dp, dr, dv] = ph.kind ? p.mood[ph.kind] : [0, 0, 0];
+        const [ep, er] = !ph.kind && list.length > 1 && i === list.length - 1 ? p.mood.end : [0, 0];
+        const lilt = verse && p.verse ? (i % 2 ? -p.verse : p.verse) : 0;
+        const u = new Utter(ph.text);
+        u.voice = voice;
+        u.lang = voice.lang;
+        u.pitch = clamp(basePitch + dp + ep + lilt + (Math.random() * 2 - 1) * p.swing, 0.1, 2);
+        u.rate = clamp(p.rate + dr + er, 0.5, 2.5);
+        u.volume = clamp(1 + dv, 0.3, 1);
+        synth.speak(u);
+      });
     }
 
     return {
