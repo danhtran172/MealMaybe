@@ -950,7 +950,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
 }
 .stage-bar > div { display: flex; gap: 8px; }
 .stage-bar-end { justify-content: flex-end; }
-.stage-bar :is(button, .mini-seg) { pointer-events: auto; }
+.stage-bar :is(button, .mini-seg, .dropdown-list) { pointer-events: auto; }
 /* Tự động / Tôi chọn trên hàng nút: cao bằng các nút tròn */
 .stage-bar .mini-seg {
   display: grid;

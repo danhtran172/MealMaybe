@@ -822,7 +822,6 @@
     $('#dexVoiceToggle').checked = s.voice;
     $('#dexVoiceToggle').disabled = !s.quips || !tts.supported();
     $('#dexVoiceToggle').closest('.sound-opt').classList.toggle('off', !s.quips);
-    $('#dexTalkToggle').checked = s.quips;
   }
 
   // Mở Custom bộ bài ở khung Bộ bài biết nói
@@ -844,7 +843,7 @@
         : `Giọng ${v.name.replace(/^Microsoft\s+|\s*-\s*Vietnamese.*$|\s*\(Vietnam\)$/gi, '')} · ${p.desc}`;
     // Dòng phụ dưới "Giọng Dex" trong bảng âm thanh
     $('#sfxVoiceNote').textContent = !state.settings.quips
-      ? 'Cần bật Lời bình'
+      ? 'Đang tắt Bộ bài biết nói'
       : !tts.supported() || !v ? 'Máy chưa có giọng tiếng Việt' : 'Đọc to lời bình';
     renderSound(); // danh sách giọng có thể tải xong sau cùng: cập nhật lại icon loa
   }
@@ -2739,7 +2738,7 @@
   $('#backBtn').innerHTML = ICONS.back; // chỉ icon, chữ ở aria-label / title
   $('#backBtn').addEventListener('click', backToDeck);
 
-  // Âm thanh: nút loa mở bảng bật/tắt riêng tiếng bài, giọng Dex, lời bình
+  // Âm thanh: nút loa mở bảng bật/tắt riêng tiếng bài và giọng Dex
   const soundPicker = $('#soundPicker');
   const soundPanel = $('#soundPanel');
   const outsideSound = e => { if (!soundPicker.contains(e.target)) closeSound(); };
@@ -2782,12 +2781,6 @@
     if (!state.settings.voice) tts.stop();
     soundChanged();
     if (state.settings.voice) { tts.unlock(); quip('unmuted'); }
-  });
-  $('#dexTalkToggle').addEventListener('change', e => {
-    state.settings.quips = e.target.checked;
-    if (!state.settings.quips) hideQuip();
-    soundChanged();
-    if (state.settings.quips) { tts.unlock(); quip('unmuted'); }
   });
   soundPanel.querySelector('[data-act="open-talk"]').addEventListener('click', () => {
     closeSound();
