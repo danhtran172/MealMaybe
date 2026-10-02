@@ -732,10 +732,10 @@
       return best;
     }
 
-    // Viết lại cho máy đọc đúng: "t" là "tui", "app" là "áp"
+    // Viết lại cho máy đọc đúng: "t" là "tau", "app" là "áp"
     function clean(text) {
       return text
-        .replace(/(?<![\p{L}\p{N}])([tT])(?![\p{L}\p{N}])/gu, (_, t) => (t === 'T' ? 'Tui' : 'tui'))
+        .replace(/(?<![\p{L}\p{N}])([tT])(?![\p{L}\p{N}])/gu, (_, t) => (t === 'T' ? 'Tau' : 'tau'))
         .replace(/(?<![\p{L}])app(?![\p{L}])/giu, 'áp')
         .replace(/[“”"]/g, '');
     }
