@@ -677,25 +677,26 @@
   // theo dấu câu. `mood` = [cao độ, tốc độ, âm lượng] cộng thêm cho từng kiểu câu:
   // excl = câu cảm "!", shout = câu VIẾT HOA, ask = câu hỏi, trail = câu bỏ lửng "…", end = câu thường đứng cuối.
   // `swing` = độ lên xuống ngẫu nhiên giữa các câu cho khỏi đều đều; `verse` = thơ: dòng lẻ lên, dòng chẵn xuống.
+  // `pause` = số ms nghỉ sau mỗi câu (thơ thì sau mỗi dòng).
   const VOICES = {
     sassy: {
-      sex: 'f', rate: 1.6, pitch: 1.15, swing: 0.08, desc: 'nữ, nhanh, chanh chua',
+      sex: 'f', rate: 1.6, pitch: 1.15, swing: 0.08, pause: 220, desc: 'nữ, nhanh, chanh chua',
       mood: { excl: [0.2, 0.1, 0], shout: [0.35, 0.15, 0], ask: [0.15, 0.05, 0], trail: [-0.1, -0.2, -0.15], end: [0, 0, 0] },
     },
     friendly: {
-      sex: 'f', rate: 1.4, pitch: 1.1, swing: 0.05, desc: 'nữ, vui vẻ, dịu',
+      sex: 'f', rate: 1.4, pitch: 1.1, swing: 0.05, pause: 300, desc: 'nữ, vui vẻ, dịu',
       mood: { excl: [0.15, 0.05, 0], shout: [0.2, 0.08, 0], ask: [0.12, 0, 0], trail: [-0.05, -0.15, -0.1], end: [0.05, -0.05, 0] },
     },
     flatter: {
-      sex: 'f', rate: 1.5, pitch: 1.3, swing: 0.1, desc: 'nữ, cao, ngọt xớt',
+      sex: 'f', rate: 1.5, pitch: 1.3, swing: 0.1, pause: 260, desc: 'nữ, cao, ngọt xớt',
       mood: { excl: [0.3, 0.1, 0], shout: [0.4, 0.15, 0], ask: [0.2, 0, 0], trail: [0.05, -0.25, -0.2], end: [0.1, -0.1, 0] },
     },
     grumpy: {
-      sex: 'm', rate: 1.8, pitch: 0.8, swing: 0.04, desc: 'nam, nói như bắn, cộc',
+      sex: 'm', rate: 1.8, pitch: 0.8, swing: 0.04, pause: 140, desc: 'nam, nói như bắn, cộc',
       mood: { excl: [0.08, 0.2, 0], shout: [0.15, 0.25, 0], ask: [0.05, 0.1, 0], trail: [-0.1, -0.1, -0.2], end: [-0.08, 0.1, 0] },
     },
     poet: {
-      sex: 'm', rate: 1.2, pitch: 0.9, swing: 0.06, verse: 0.1, desc: 'nam, thong thả, ngâm nga',
+      sex: 'm', rate: 1.2, pitch: 0.9, swing: 0.06, verse: 0.1, pause: 420, desc: 'nam, thong thả, ngâm nga',
       mood: { excl: [0.15, 0.05, 0], shout: [0.2, 0.1, 0], ask: [0.1, -0.05, 0], trail: [-0.08, -0.25, -0.15], end: [-0.06, -0.15, 0] },
     },
   };
@@ -707,6 +708,8 @@
     const Utter = window.SpeechSynthesisUtterance;
     let voices = [];
     let unlocked = false;
+    let run = 0; // mỗi lần đọc một lượt mới; lượt cũ thấy số khác thì dừng
+    let gap = 0; // hẹn giờ đọc câu kế sau khoảng nghỉ
 
     function loadVoices() {
       voices = synth.getVoices().filter(v => /^vi/i.test(v.lang));
@@ -753,14 +756,7 @@
         // Câu viết hoa: đọc chữ thường cho máy khỏi đánh vần, cảm xúc nằm ở cao độ
         return { text: kind === 'shout' ? s.toLocaleLowerCase('vi') : s, kind };
       });
-      // Gộp các câu thường liền nhau để bớt chỗ ngắt (giọng online mỗi câu phải tải riêng)
-      const merged = [];
-      for (const ph of list) {
-        const last = merged.at(-1);
-        if (!verse && last && !last.kind && !ph.kind) last.text += ` ${ph.text}`;
-        else merged.push(ph);
-      }
-      return { list: merged, verse };
+      return { list, verse };
     }
 
     const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -774,9 +770,7 @@
       const sex = sexOf(voice);
       const basePitch = p.pitch + (sex && sex !== p.sex ? (p.sex === 'm' ? -0.3 : 0.25) : 0);
       const { list, verse } = phrases(clean(text));
-      synth.cancel(); // câu mới cắt câu cũ (Chrome đôi khi kẹt hàng đợi nếu không huỷ)
-      synth.resume?.();
-      list.forEach((ph, i) => {
+      const utters = list.map((ph, i) => {
         const [dp, dr, dv] = ph.kind ? p.mood[ph.kind] : [0, 0, 0];
         const [ep, er] = !ph.kind && list.length > 1 && i === list.length - 1 ? p.mood.end : [0, 0];
         const lilt = verse && p.verse ? (i % 2 ? -p.verse : p.verse) : 0;
@@ -786,13 +780,36 @@
         u.pitch = clamp(basePitch + dp + ep + lilt + (Math.random() * 2 - 1) * p.swing, 0.1, 2);
         u.rate = clamp(p.rate + dr + er, 0.5, 2.5);
         u.volume = clamp(1 + dv, 0.3, 1);
-        synth.speak(u);
+        return u;
       });
+      halt(); // câu mới cắt câu cũ
+      synth.resume?.();
+      // Đọc lần lượt từng câu, nghỉ `pause` ms sau mỗi câu (Web Speech không có lệnh nghỉ nên tự hẹn giờ)
+      const id = run;
+      const next = i => {
+        if (id !== run || i >= utters.length) return;
+        const u = utters[i];
+        let done = false;
+        u.onend = u.onerror = () => {
+          if (done) return;
+          done = true;
+          gap = setTimeout(() => next(i + 1), p.pause);
+        };
+        synth.speak(u);
+      };
+      next(0);
+    }
+
+    // Dừng lượt đang đọc, kể cả câu đang chờ sau khoảng nghỉ (Chrome đôi khi kẹt hàng đợi nếu không huỷ)
+    function halt() {
+      run++;
+      clearTimeout(gap);
+      if (synth?.speaking || synth?.pending) synth.cancel();
     }
 
     return {
       speak,
-      stop() { if (synth?.speaking || synth?.pending) synth.cancel(); },
+      stop: halt,
       // iPhone chỉ cho đọc sau khi lần đầu gọi speak() ngay trong thao tác chạm
       unlock() {
         if (unlocked || !on()) return;
