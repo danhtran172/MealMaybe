@@ -1094,6 +1094,10 @@ h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
 /* Bộ bài biết nói: câu mẫu hiện như bong bóng thoại trên màn Quay */
 .talk-panel .setting, .talk-sample { transition: opacity .2s; }
 .talk-panel.off .setting, .talk-panel.off .talk-sample { opacity: .45; }
+.voice-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.voice-main { display: grid; gap: 2px; min-width: 0; font-size: 13.5px; }
+.voice-main small { font-size: 12px; color: var(--ink-3); }
+.voice-main small:empty { display: none; }
 .talk-sample { display: grid; justify-items: center; gap: 12px; }
 .talk-sample-label { justify-self: start; font-size: 12px; font-weight: 700; color: var(--ink-2); }
 .talk-sample-label small { font-weight: 600; color: var(--ink-3); }

@@ -45,6 +45,14 @@
   // Thêm tính năng mới: thêm một mục vào ĐẦU danh sách; máy đang dùng app sẽ thấy nó một lần khi mở app.
   const NEWS = [
     {
+      id: 'dex-voice',
+      cat: 'talk',
+      badge: '🔊',
+      title: 'Dex biết đọc to',
+      text: 'Lời bình giờ được đọc thành tiếng, mỗi tính cách một chất giọng và tốc độ riêng (Tánh cọc nói nhanh như bắn, Thi sĩ thong thả ngâm nga). Theo nút loa của bộ bài; tắt riêng ở mục Đọc to.',
+      act: ['open-talk', 'Xem trong Custom bộ bài'],
+    },
+    {
       id: 'quick-draw',
       cat: 'quick',
       badge: '<i class="quick-icon" aria-hidden="true"></i>',
@@ -241,6 +249,7 @@
       menuGroup: MENU_GROUPS.some(([id]) => id === s?.menuGroup) ? s.menuGroup : 'none', // nhóm danh sách Thực đơn
       demoSeen: Number.isInteger(s?.demoSeen) ? Math.min(Math.max(s.demoSeen, 0), DEMO_TIMES) : 0, // số lần đã hiện popup "thực đơn demo"
       quips: s?.quips !== false,
+      voice: s?.voice !== false, // Dex đọc to lời bình (theo nút loa)
       // Màu tự chọn gần đây, dùng chung cho màu bộ bài và màu vân
       recentColors: (Array.isArray(s?.recentColors) ? s.recentColors : []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, RECENT_COLORS),
       persona: PERSONAS.some(([id]) => id === s?.persona) ? s.persona : 'sassy',
@@ -663,6 +672,105 @@
     };
   })();
 
+  // ---------- Giọng đọc của Dex: Web Speech API, dùng giọng tiếng Việt có sẵn trên máy ----------
+  // Mỗi tính cách một chất giọng: nữ / nam, tốc độ, cao độ. Máy có giọng AI (Edge: HoaiMy, NamMinh
+  // "Natural"; iPhone: Linh bản Nâng cao) thì ưu tiên; chỉ có một giọng thì đổi cao độ cho khác nhau.
+  const VOICES = {
+    sassy: { sex: 'f', rate: 1.35, pitch: 1.15, desc: 'nữ, nhanh, chanh chua' },
+    friendly: { sex: 'f', rate: 1.15, pitch: 1.05, desc: 'nữ, vừa phải, dịu' },
+    flatter: { sex: 'f', rate: 1.25, pitch: 1.3, desc: 'nữ, cao, ngọt xớt' },
+    grumpy: { sex: 'm', rate: 1.55, pitch: 0.8, desc: 'nam, rất nhanh, cộc' },
+    poet: { sex: 'm', rate: 0.95, pitch: 0.9, desc: 'nam, chậm, ngâm nga' },
+  };
+  // Giới tính đoán theo tên giọng (Edge / Windows / iPhone / Chrome đặt tên khác nhau)
+  const VOICE_FEMALE = /hoai ?my|linh|female|google/i;
+  const VOICE_MALE = /nam ?minh|\ban\b|\bmale\b/i;
+  const tts = (() => {
+    const synth = window.speechSynthesis;
+    const Utter = window.SpeechSynthesisUtterance;
+    let voices = [];
+    let unlocked = false;
+
+    function loadVoices() {
+      voices = synth.getVoices().filter(v => /^vi/i.test(v.lang));
+      queueMicrotask(renderVoiceNote); // lần gọi đầu chạy trước khi `tts` được gán
+    }
+    if (synth && Utter) {
+      loadVoices();
+      synth.addEventListener?.('voiceschanged', loadVoices);
+    }
+
+    const sexOf = v => (VOICE_MALE.test(v.name) ? 'm' : VOICE_FEMALE.test(v.name) ? 'f' : '');
+    const isAI = v => /natural|neural|online|enhanced|premium|nâng cao/i.test(v.name);
+    // Giọng hợp nhất cho tính cách: đúng giới tính trước, rồi tới giọng AI, rồi giọng chạy trên máy
+    function pick(persona) {
+      const want = (VOICES[persona] ?? VOICES.sassy).sex;
+      let best = null, bestScore = -1;
+      for (const v of voices) {
+        const score = (sexOf(v) === want ? 4 : 0) + (isAI(v) ? 2 : 0) + (v.localService ? 0 : 1);
+        if (score > bestScore) { best = v; bestScore = score; }
+      }
+      return best;
+    }
+
+    // Viết lại cho máy đọc đúng: "t" là "tui", "app" là "áp", thơ xuống dòng thì ngắt hơi
+    function clean(text) {
+      return text
+        .replace(/(?<![\p{L}\p{N}])([tT])(?![\p{L}\p{N}])/gu, (_, t) => (t === 'T' ? 'Tui' : 'tui'))
+        .replace(/(?<![\p{L}])app(?![\p{L}])/giu, 'áp')
+        .replace(/([.,!?…:;])?\s*\n+\s*/g, (_, mark) => (mark ? `${mark} ` : ', '))
+        .replace(/[“”"]/g, '');
+    }
+
+    const on = () => !!(synth && Utter) && state.settings.voice && state.settings.sound && state.settings.quips;
+
+    function speak(text, persona = state.settings.persona) {
+      if (!on() || !voices.length) return;
+      const voice = pick(persona);
+      const p = VOICES[persona] ?? VOICES.sassy;
+      const u = new Utter(clean(text));
+      u.voice = voice;
+      u.lang = voice.lang;
+      u.rate = p.rate;
+      // Không có giọng đúng giới tính thì hạ / nâng cao độ cho đỡ giống nhau
+      const sex = sexOf(voice);
+      u.pitch = Math.min(2, Math.max(0, p.pitch + (sex && sex !== p.sex ? (p.sex === 'm' ? -0.3 : 0.25) : 0)));
+      synth.cancel(); // câu mới cắt câu cũ (Chrome đôi khi kẹt hàng đợi nếu không huỷ)
+      synth.resume?.();
+      synth.speak(u);
+    }
+
+    return {
+      speak,
+      stop() { if (synth?.speaking || synth?.pending) synth.cancel(); },
+      // iPhone chỉ cho đọc sau khi lần đầu gọi speak() ngay trong thao tác chạm
+      unlock() {
+        if (unlocked || !on()) return;
+        unlocked = true;
+        const u = new Utter(' ');
+        u.volume = 0;
+        synth.speak(u);
+      },
+      supported: () => !!(synth && Utter),
+      voiceFor: pick,
+      count: () => voices.length,
+    };
+  })();
+
+  // Dòng ghi chú dưới công tắc Đọc to: giọng đang dùng cho tính cách hiện tại
+  function renderVoiceNote() {
+    const el = document.getElementById('voiceNote');
+    if (!el || !state.settings) return;
+    const p = VOICES[state.settings.persona] ?? VOICES.sassy;
+    const v = tts.supported() && tts.count() ? tts.voiceFor(state.settings.persona) : null;
+    el.textContent = !tts.supported()
+      ? 'Trình duyệt này không đọc được.'
+      : !v
+        ? 'Máy chưa có giọng tiếng Việt (cài thêm trong cài đặt ngôn ngữ của máy).'
+        : `Giọng ${v.name.replace(/^Microsoft\s+|\s*-\s*Vietnamese.*$|\s*\(Vietnam\)$/gi, '')} · ${p.desc}`
+          + (state.settings.sound ? '' : ' · đang tắt loa ở bộ bài');
+  }
+
   // ---------- Lời bình của bộ bài ----------
   // Câu thoại nằm trong quips.js, chia theo tính cách
   const QUIPS = window.MEAL_QUIPS ?? { sassy: {} };
@@ -679,8 +787,10 @@
   let quipEl = quipStage;
   let quipTimer = 0;
 
-  function hideQuip() {
+  // Bong bóng tự ẩn theo giờ thì để Dex đọc nốt câu; ẩn vì thao tác (bấm bong bóng, xào tiếp...) thì im luôn
+  function hideQuip(hush = true) {
     clearTimeout(quipTimer);
+    if (hush) tts.stop();
     if (quipEl.hidden) return;
     const el = quipEl;
     el.classList.add('out');
@@ -707,7 +817,8 @@
     quipEl.style.animation = 'none';
     void quipEl.offsetWidth;
     quipEl.style.animation = '';
-    quipTimer = setTimeout(hideQuip, 2800 + text.length * 45);
+    quipTimer = setTimeout(() => hideQuip(false), 2800 + text.length * 45);
+    tts.speak(text);
     return true;
   }
 
@@ -2234,6 +2345,9 @@
     $('#quipToggle').checked = state.settings.quips;
     $('#personaSet').disabled = !state.settings.quips;
     $('#personaSample').disabled = !state.settings.quips;
+    $('#voiceToggle').checked = state.settings.voice;
+    $('#voiceSet').disabled = !state.settings.quips || !tts.supported();
+    renderVoiceNote();
     if (!state.settings.quips) $('#personaSample').textContent = '…'; // tắt lời bình: câu mẫu chỉ còn dấu ba chấm
     $('#talkPanel').classList.toggle('off', !state.settings.quips);
     for (const r of $('#personaPills').querySelectorAll('input')) r.checked = r.value === state.settings.persona;
@@ -2520,6 +2634,7 @@
     const line = lines[rand(lines.length)].replace(/\{name\}/g, 'Phở bò').replace(/\{n\}/g, '5');
     const el = $('#personaSample');
     el.textContent = line;
+    tts.speak(line);
     el.style.animation = 'none';
     void el.offsetWidth;
     el.style.animation = '';
@@ -2528,11 +2643,18 @@
   $('#personaPills').addEventListener('change', e => {
     state.settings.persona = e.target.value;
     save();
+    renderVoiceNote();
     samplePersona();
+  });
+  $('#voiceToggle').addEventListener('change', e => {
+    state.settings.voice = e.target.checked;
+    save();
+    renderDeck();
+    if (state.settings.voice) { tts.unlock(); samplePersona(); } else tts.stop();
   });
 
   for (const type of ['touchend', 'click', 'keydown']) {
-    document.addEventListener(type, () => sfx.wake(), { capture: true, passive: true });
+    document.addEventListener(type, () => { sfx.wake(); tts.unlock(); }, { capture: true, passive: true });
   }
 
   // Quay lại & âm thanh
@@ -2541,8 +2663,9 @@
   $('#soundBtn').addEventListener('click', () => {
     state.settings.sound = !state.settings.sound;
     save();
-    if (state.settings.sound) { sfx.unlock(); sfx.tick(); } else { sfx.mute(); quip('muted', {}, 0.8); }
+    if (state.settings.sound) { sfx.unlock(); sfx.tick(); } else { sfx.mute(); tts.stop(); quip('muted', {}, 0.8); }
     renderSpin();
+    renderVoiceNote();
   });
 
   // Xem bộ bài & cách rút
@@ -2688,7 +2811,9 @@
       setView('deck');
       $('#talkPanel').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
     } else if (act === 'hear' && persona) {
-      btn.textContent = `“${personaLine(persona)}”`;
+      const line = personaLine(persona);
+      btn.textContent = `“${line}”`;
+      tts.speak(line, persona);
     } else if (act === 'use' && persona) {
       state.settings.persona = persona;
       state.settings.quips = true; // chọn giọng thì bật luôn lời bình
